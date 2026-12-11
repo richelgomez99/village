@@ -158,7 +158,7 @@ async def test_broken_stream_turns_the_in_process_feed_back_on(live):
 
 
 async def test_without_a_cloud_url_nothing_changes(monkeypatch):
-    monkeypatch.delenv("SURREAL_DB_URL", raising=False)
+    monkeypatch.setenv("SURREAL_DB_URL", "")  # an empty env value wins over a local .env, so this never dials the cloud
     dbmod.get_settings.cache_clear()
     db = MemoryDB()
     queue = db.subscribe()
