@@ -1,3 +1,5 @@
+import json
+
 import httpx
 
 from core.memory.client import MemoryClient
@@ -86,3 +88,17 @@ async def test_uncertainty_list_and_resolve(client, fake):
     r = await client.resolve_uncertainty("unc_" + uid, "10 mg", "m_ana")
     assert not r["degraded"]
     assert (await client.uncertainties("v_reyes"))["uncertainties"] == []
+
+
+async def test_query_lens_reads_the_village_subtree_with_one_wildcard():
+    seen: list[dict] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(req.content))
+        return httpx.Response(200, json={"hits": []})
+
+    c = MemoryClient("https://am.test", "ctx", "sp", transport=httpx.MockTransport(handler))
+    await c.query("lisinopril dose", village="v_reyes")
+    await c.query("lisinopril dose", village="v_reyes", members=["m_carmen"])
+    assert seen[0]["lens"] == [["village/v_reyes/*"]]
+    assert seen[1]["lens"] == [["village/v_reyes"], ["village/v_reyes/m_carmen"]]

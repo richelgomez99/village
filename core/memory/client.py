@@ -222,12 +222,15 @@ class MemoryClient:
 
     async def query(self, text: str, as_of: Any = None, *, village: str | None = None, k: int = 5,
                     members: list[str] | None = None) -> dict[str, Any]:
-        """Hybrid recall. Lens = village scope OR each member scope (lenses are not hierarchical;
-        verified live: [[village/<id>]] alone misses facts in village/<id>/<member id>)."""
+        """Hybrid recall over one village. A lens on village/<id> matches that exact scope only;
+        a trailing /* reads the whole subtree (the village node and every member under it), so one
+        lens covers the village. Verified live 2026-12-11. Pass `members` to narrow to those people."""
         body: dict[str, Any] = {"query": text, "k": k, "source": "village"}
         if village:
-            mids = members if members is not None else sorted(cv.member_names())
-            body["lens"] = [[cv.village_scope(village)]] + [[cv.member_scope(village, m)] for m in mids]
+            if members is None:
+                body["lens"] = [[cv.village_scope(village) + "/*"]]
+            else:
+                body["lens"] = [[cv.village_scope(village)]] + [[cv.member_scope(village, m)] for m in members]
         if as_of:
             body["asOf"] = cv.utc_iso(as_of)
         r = await self._req("POST", "/query", "query", json=body, timeout=QUERY_READ_S)
